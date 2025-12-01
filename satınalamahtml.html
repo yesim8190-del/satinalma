@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akıllı Alışveriş Asistanı</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #2c3e50; color: white; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; padding: 20px; }
+        .container { background-color: white; color: #333; width: 100%; max-width: 600px; padding: 40px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); text-align: center; position: relative; overflow: hidden; }
+        h1 { color: #34495e; font-size: 24px; margin-bottom: 30px; }
+        .question { font-size: 20px; font-weight: 600; margin-bottom: 30px; line-height: 1.5; min-height: 60px; }
+        .btn-group { display: flex; flex-direction: column; gap: 15px; }
+        button { padding: 15px 20px; font-size: 16px; border: none; border-radius: 10px; cursor: pointer; transition: transform 0.2s, background 0.3s; font-weight: bold; }
+        button:active { transform: scale(0.98); }
+        .btn-yes { background-color: #27ae60; color: white; }
+        .btn-no { background-color: #e74c3c; color: white; }
+        .btn-neutral { background-color: #3498db; color: white; }
+        .btn-yes:hover { background-color: #219150; }
+        .btn-no:hover { background-color: #c0392b; }
+        .btn-neutral:hover { background-color: #2980b9; }
+        
+        /* Sonuç Ekranları */
+        .result-box { display: none; animation: fadeIn 0.5s; }
+        .icon { font-size: 60px; margin-bottom: 20px; display: block; }
+        .success { color: #27ae60; border: 2px solid #27ae60; padding: 20px; border-radius: 10px; background: #eafaf1; }
+        .stop { color: #c0392b; border: 2px solid #c0392b; padding: 20px; border-radius: 10px; background: #fdedec; }
+        .warning { color: #f39c12; border: 2px solid #f39c12; padding: 20px; border-radius: 10px; background: #fef9e7; }
+        
+        .reset-btn { margin-top: 20px; background-color: #95a5a6; color: white; width: 100%; }
+        .progress { height: 5px; background: #bdc3c7; width: 100%; position: absolute; top: 0; left: 0; }
+        .bar { height: 100%; background: #3498db; width: 0%; transition: width 0.3s; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="progress"><div class="bar" id="progressBar"></div></div>
+    
+    <div id="game-area">
+        <h1>🛒 Alışveriş Karar Asistanı</h1>
+        <div id="question-text" class="question">Sistem Başlatılıyor...</div>
+        <div id="buttons" class="btn-group"></div>
+    </div>
+
+    <div id="result-stop" class="result-box stop">
+        <span class="icon">🛑</span>
+        <h3>DUR! BU BİR TUZAK!</h3>
+        <p id="stop-reason">Burada durmalısın.</p>
+        <button class="reset-btn" onclick="location.reload()">Başa Dön</button>
+    </div>
+
+    <div id="result-wait" class="result-box warning">
+        <span class="icon">⏳</span>
+        <h3>72 SAAT KURALINI UYGULA</h3>
+        <p>Şu an emin değilsin veya dürtüsel davranıyorsun. Ürünü sepette bırak ama satın alma. 3 gün sonra hala istiyorsan tekrar gel.</p>
+        <button class="reset-btn" onclick="location.reload()">Başa Dön</button>
+    </div>
+
+    <div id="result-go" class="result-box success">
+        <span class="icon">✅</span>
+        <h3>SATIN ALABİLİRSİN</h3>
+        <p>Tebrikler! İhtiyaç odaklı, bütçene uygun ve bilinçli bir karar verdin. Güle güle kullan.</p>
+        <button class="reset-btn" onclick="location.reload()">Yeni Sorgu</button>
+    </div>
+</div>
+
+<script>
+    // Karar Ağacı Mantığı
+    function updateUI(step, text, buttons) {
+        document.getElementById("question-text").innerText = text;
+        const btnContainer = document.getElementById("buttons");
+        btnContainer.innerHTML = "";
+        
+        // İlerleme çubuğu
+        const progress = document.getElementById("progressBar");
+        if(progress) progress.style.width = (step * 10) + "%";
+
+        buttons.forEach(function(btn) {
+            const button = document.createElement("button");
+            button.innerText = btn.text;
+            button.className = btn.cls || "btn-neutral"; // class ismi çakışmasın diye cls yaptım
+            button.onclick = function() { handleLogic(btn.action); };
+            btnContainer.appendChild(button);
+        });
+    }
+
+    function showResult(type, message) {
+        document.getElementById("game-area").style.display = "none";
+        if (type === 'stop') {
+            document.getElementById("result-stop").style.display = "block";
+            if(message) document.getElementById("stop-reason").innerText = message;
+        } else if (type === 'wait') {
+            document.getElementById("result-wait").style.display = "block";
+        } else {
+            document.getElementById("result-go").style.display = "block";
+        }
+    }
+
+    function handleLogic(action) {
+        console.log("İşlem: " + action); // Hata ayıklama için
+
+        // --- 1. AŞAMA: DUYGU KONTROLÜ ---
+        if (action === 'start') {
+            updateUI(1, "Şu an kendini nasıl hissediyorsun? (Dürüst ol)", [
+                { text: "😊 Normal / Sakin / İyi", action: 'step_2', cls: "btn-yes" },
+                { text: "😔 Üzgün / Stresli / Yalnız", action: 'stop_emotional', cls: "btn-no" },
+                { text: "😡 Kızgın / Öfkeli", action: 'stop_emotional', cls: "btn-no" },
+                { text: "🤩 Aşırı Heyecanlı", action: 'step_wait', cls: "btn-neutral" }
+            ]);
+        }
+        else if (action === 'stop_emotional') {
+            showResult('stop', "DİKKAT: Duygusal Harcama Riski! Şu an beynin dopamin arıyor. Bu ürünü ihtiyacın olduğu için değil, duygularını bastırmak için almak istiyorsun.");
+        }
+        else if (action === 'step_wait') {
+             updateUI(2, "Aşırı heyecan mantığı kör edebilir. Bu ürünü ne zamandır istiyorsun?", [
+                { text: "Daha yeni gördüm!", action: 'res_wait', cls: "btn-no" },
+                { text: "En az 1 haftadır düşünüyorum", action: 'step_2', cls: "btn-yes" }
+            ]);
+        }
+
+        // --- 2. AŞAMA: NEDEN ALIYORSUN? ---
+        else if (action === 'step_2') {
+            updateUI(3, "Bunu almaktaki temel amacın ne?", [
+                { text: "🛠️ Gerçek bir ihtiyaç (Eskisi bozuldu/bitti)", action: 'step_need', cls: "btn-yes" },
+                { text: "😎 Havalı görünmek / Sosyal Statü", action: 'step_show', cls: "btn-no" },
+                { text: "🏷️ Sadece fiyatı düştü / İndirimde", action: 'step_price', cls: "btn-neutral" }
+            ]);
+        }
+
+        // --- GÖSTERİŞÇİ TÜKETİM DALI ---
+        else if (action === 'step_show') {
+            updateUI(4, "Zor bir soru: Eğer bu ürünü hiç kimse görmeyecek olsaydı (Instagram'a atamasan, okula götüremesen) yine de o parayı verir miydin?", [
+                { text: "Hayır, o zaman anlamı kalmaz", action: 'stop_veblen', cls: "btn-no" },
+                { text: "Evet, kalitesi için alıyorum", action: 'step_budget', cls: "btn-yes" }
+            ]);
+        }
+        else if (action === 'stop_veblen') {
+            showResult('stop', "GÖSTERİŞ TUZAĞI (Veblen Etkisi): Başkalarının ne düşündüğü için paranı harcama. Senin değerini eşyalar belirlemez.");
+        }
+
+        // --- İNDİRİM TUZAĞI DALI ---
+        else if (action === 'step_price') {
+            updateUI(4, "Dolabında buna benzer, işini görecek başka bir eşya var mı?", [
+                { text: "Evet, var ama bu daha yeni", action: 'stop_duplicate', cls: "btn-no" },
+                { text: "Hayır, hiç yok", action: 'step_budget', cls: "btn-yes" }
+            ]);
+        }
+        else if (action === 'stop_duplicate') {
+            showResult('stop', "İSRAF UYARISI: Elinde zaten işini gören bir tane varken, sadece ucuz diye yenisini almak tasarruf değil, israftır.");
+        }
+
+        // --- İHTİYAÇ DALI ---
+        else if (action === 'step_need') {
+            updateUI(4, "Bu ne kadar acil bir ihtiyaç?", [
+                { text: "Çok acil, olmazsa olmaz", action: 'step_budget', cls: "btn-yes" },
+                { text: "Olsa iyi olur ama bekleyebilir", action: 'res_wait', cls: "btn-neutral" }
+            ]);
+        }
+
+        // --- 3. AŞAMA: BÜTÇE VE EMEK HESABI ---
+        else if (action === 'step_budget') {
+            updateUI(5, "Bu ürünü almak için ailenin veya senin kaç saat çalışman gerekiyor? Buna değer mi?", [
+                { text: "Kesinlikle değer", action: 'step_payment', cls: "btn-yes" },
+                { text: "Düşününce... Değmez", action: 'stop_worth', cls: "btn-no" }
+            ]);
+        }
+        else if (action === 'stop_worth') {
+            showResult('stop', "FİYAT/EMEK DENGESİ: Harcadığın para, harcanan ömürdür. Bu ürün o kadar emeğe değmiyor.");
+        }
+
+        // --- 4. AŞAMA: ÖDEME DURUMU ---
+        else if (action === 'step_payment') {
+            updateUI(6, "Bunu alınca borçlanacak mısın?", [
+                { text: "Evet, sıkışacağım", action: 'res_wait', cls: "btn-no" },
+                { text: "Hayır, bütçem uygun", action: 'step_final_check', cls: "btn-yes" }
+            ]);
+        }
+
+        // --- 5. AŞAMA: FİNAL KARAR ---
+        else if (action === 'step_final_check') {
+            updateUI(7, "Son soru: Bu ürünü aldıktan 6 ay sonra hala heyecanla kullanıyor olacak mısın?", [
+                { text: "Evet, eminim", action: 'success', cls: "btn-yes" },
+                { text: "Belki kenarda durur", action: 'res_wait', cls: "btn-no" }
+            ]);
+        }
+
+        // --- SONUÇLAR ---
+        else if (action === 'res_wait') { showResult('wait'); }
+        else if (action === 'success') { showResult('success'); }
+    }
+
+    // Uygulamayı Başlat (Sayfa Yüklendiğinde)
+    window.onload = function() {
+        try {
+            handleLogic('start');
+        } catch(e) {
+            alert("Bir hata oluştu: " + e);
+        }
+    };
+</script>
+
+</body>
+</html>
